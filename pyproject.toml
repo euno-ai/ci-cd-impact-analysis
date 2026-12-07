@@ -1,0 +1,19 @@
+[project]
+name = "euno-impact-analysis"
+version = "1.0.0"
+description = "Euno CI/CD impact analysis: report what a code change affects downstream, and fail on critical impact."
+requires-python = ">=3.11"
+dependencies = ["requests>=2.31"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+euno-impact = "euno_impact.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["euno_impact*"]

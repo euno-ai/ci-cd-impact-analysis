@@ -1,0 +1,83 @@
+spec:
+  inputs:
+    stage:
+      default: test
+    euno_api_key:
+      description: An Euno API key. Pass a masked CI/CD variable, such as $EUNO_API_KEY.
+    euno_account_id:
+      default: ""
+      description: The Euno account. Leave empty when the key belongs to one account (a service account key does).
+    euno_api_url:
+      default: https://api.app.euno.ai
+      description: The Euno API address. EU accounts use https://api.app.eu.euno.ai.
+    persona:
+      default: ""
+      description: The Euno persona to act as.
+    gitlab_token:
+      default: ""
+      description: A token with the api scope that can comment on merge requests (a project access token with the
+        Reporter role, or a personal access token on GitLab Free). Without it, the report is only in the job log.
+    fail_on_impact_to_eql:
+      default: ""
+      description: Affected resources matching this EQL fail the job.
+    warn_on_impact_to_eql:
+      default: ""
+      description: Affected resources matching this EQL are listed as important.
+    comment_on_impact_to_eql:
+      default: ""
+      description: Affected resources matching this EQL are listed for review.
+    fail_on_unresolved_outputs:
+      default: "no"
+      options: ["yes", "no"]
+      description: Fail the job when a changed table or column cannot be matched to Euno.
+    deployment_context:
+      default: ""
+      description: Anything that tells which tables the code writes when deployed, such as the command line,
+        environment variables or target names.
+    default_database:
+      default: ""
+      description: The database to assume for a changed table when the analysis cannot tell it. Never overrides a
+        database the analysis identified.
+    default_schema:
+      default: ""
+      description: The schema to assume for a changed table when the analysis cannot tell it. Never overrides a
+        schema the analysis identified.
+    timeout_seconds:
+      default: 1560
+      type: number
+      description: How long the job waits for the code analysis. Euno ends an analysis within 25 minutes.
+    image:
+      default: eunoai/ci-cd-impact-analysis:1.0.0
+      description: The package image. Override it when the runner cannot reach Docker Hub.
+---
+euno-impact-analysis:
+  stage: $[[ inputs.stage ]]
+  image: $[[ inputs.image ]]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  # Lets GitLab cancel this job when a newer push makes it redundant, if the project auto-cancels redundant
+  # pipelines. Either way, a run for an older commit never replaces the comment of a newer one.
+  interruptible: true
+  # Exit code 3 = the analysis could not be completed: the job passes with a warning, never as a clean result.
+  allow_failure:
+    exit_codes: [3]
+  # Each input goes in under its own prefix: a job variable named like the CI/CD variable it refers to
+  # (EUNO_API_KEY: $EUNO_API_KEY) would hide that variable's value.
+  variables:
+    GIT_STRATEGY: none
+    EUNO_IMPACT_INPUT_EUNO_API_KEY: $[[ inputs.euno_api_key ]]
+    EUNO_IMPACT_INPUT_EUNO_ACCOUNT_ID: $[[ inputs.euno_account_id ]]
+    EUNO_IMPACT_INPUT_EUNO_API_URL: $[[ inputs.euno_api_url ]]
+    EUNO_IMPACT_INPUT_EUNO_PERSONA: $[[ inputs.persona ]]
+    EUNO_IMPACT_INPUT_GITLAB_TOKEN: $[[ inputs.gitlab_token ]]
+    EUNO_IMPACT_INPUT_FAIL_ON_IMPACT_TO_EQL: $[[ inputs.fail_on_impact_to_eql ]]
+    EUNO_IMPACT_INPUT_WARN_ON_IMPACT_TO_EQL: $[[ inputs.warn_on_impact_to_eql ]]
+    EUNO_IMPACT_INPUT_COMMENT_ON_IMPACT_TO_EQL: $[[ inputs.comment_on_impact_to_eql ]]
+    EUNO_IMPACT_INPUT_FAIL_ON_UNRESOLVED_OUTPUTS: $[[ inputs.fail_on_unresolved_outputs ]]
+    EUNO_IMPACT_INPUT_DEPLOYMENT_CONTEXT: $[[ inputs.deployment_context ]]
+    EUNO_IMPACT_INPUT_DEFAULT_DATABASE: $[[ inputs.default_database ]]
+    EUNO_IMPACT_INPUT_DEFAULT_SCHEMA: $[[ inputs.default_schema ]]
+    EUNO_IMPACT_INPUT_TIMEOUT_SECONDS: $[[ inputs.timeout_seconds ]]
+  timeout: 40m
+  script:
+    - euno-impact gitlab

@@ -1,0 +1,71 @@
+spec:
+  inputs:
+    manifest:
+      default: target/manifest.json
+      description: The manifest.json of the proposed build, from `dbt build --empty` against staging in an earlier
+        job of this pipeline.
+    catalog:
+      default: target/catalog.json
+      description: The catalog.json of the same build, from `dbt docs generate`.
+    stage:
+      default: test
+    euno_api_key:
+      description: An Euno API key. Pass a masked CI/CD variable, such as $EUNO_API_KEY.
+    euno_account_id:
+      default: ""
+      description: The Euno account. Leave empty when the key belongs to one account (a service account key does).
+    euno_api_url:
+      default: https://api.app.euno.ai
+      description: The Euno API address. EU accounts use https://api.app.eu.euno.ai.
+    persona:
+      default: ""
+      description: The Euno persona to act as.
+    gitlab_token:
+      default: ""
+      description: A token with the api scope that can comment on merge requests (a project access token with the
+        Reporter role, or a personal access token on GitLab Free). Without it, the report is only in the job log.
+    fail_on_impact_to_eql:
+      default: ""
+      description: Affected resources matching this EQL fail the job.
+    warn_on_impact_to_eql:
+      default: ""
+      description: Affected resources matching this EQL are listed as important.
+    comment_on_impact_to_eql:
+      default: ""
+      description: Affected resources matching this EQL are listed for review.
+    fail_on_unresolved_outputs:
+      default: "no"
+      options: ["yes", "no"]
+      description: Fail the job when a changed table or column cannot be matched to Euno.
+    image:
+      default: eunoai/ci-cd-impact-analysis:1.0.0
+      description: The package image. Override it when the runner cannot reach Docker Hub.
+---
+euno-dbt-impact-analysis:
+  stage: $[[ inputs.stage ]]
+  image: $[[ inputs.image ]]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  # Lets GitLab cancel this job when a newer push makes it redundant, if the project auto-cancels redundant
+  # pipelines. Either way, a run for an older commit never replaces the comment of a newer one.
+  interruptible: true
+  # Exit code 3 = the analysis could not be completed: the job passes with a warning, never as a clean result.
+  allow_failure:
+    exit_codes: [3]
+  # Each input goes in under its own prefix: a job variable named like the CI/CD variable it refers to
+  # (EUNO_API_KEY: $EUNO_API_KEY) would hide that variable's value.
+  variables:
+    # The artifacts come from the build job, so the repository itself is not needed.
+    GIT_STRATEGY: none
+    EUNO_IMPACT_INPUT_EUNO_API_KEY: $[[ inputs.euno_api_key ]]
+    EUNO_IMPACT_INPUT_EUNO_ACCOUNT_ID: $[[ inputs.euno_account_id ]]
+    EUNO_IMPACT_INPUT_EUNO_API_URL: $[[ inputs.euno_api_url ]]
+    EUNO_IMPACT_INPUT_EUNO_PERSONA: $[[ inputs.persona ]]
+    EUNO_IMPACT_INPUT_GITLAB_TOKEN: $[[ inputs.gitlab_token ]]
+    EUNO_IMPACT_INPUT_FAIL_ON_IMPACT_TO_EQL: $[[ inputs.fail_on_impact_to_eql ]]
+    EUNO_IMPACT_INPUT_WARN_ON_IMPACT_TO_EQL: $[[ inputs.warn_on_impact_to_eql ]]
+    EUNO_IMPACT_INPUT_COMMENT_ON_IMPACT_TO_EQL: $[[ inputs.comment_on_impact_to_eql ]]
+    EUNO_IMPACT_INPUT_FAIL_ON_UNRESOLVED_OUTPUTS: $[[ inputs.fail_on_unresolved_outputs ]]
+  timeout: 15m
+  script:
+    - euno-impact gitlab --manifest "$[[ inputs.manifest ]]" --catalog "$[[ inputs.catalog ]]"

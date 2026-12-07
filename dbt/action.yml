@@ -1,0 +1,53 @@
+name: Euno dbt impact analysis
+description: Reports what a pull request's dbt changes affect downstream, from a staging build's artifacts.
+branding:
+  icon: git-pull-request
+  color: purple
+inputs:
+  manifest:
+    description: The manifest.json of the proposed build, from `dbt build --empty` against staging.
+    default: target/manifest.json
+  catalog:
+    description: The catalog.json of the same build, from `dbt docs generate`.
+    default: target/catalog.json
+  euno_api_key:
+    description: An Euno API key. Pass a repository secret, such as secrets.EUNO_API_KEY.
+    required: true
+  euno_account_id:
+    description: The Euno account. Leave empty when the key belongs to one account (a service account key does).
+    default: ""
+  euno_api_url:
+    description: The Euno API address. EU accounts use https://api.app.eu.euno.ai.
+    default: https://api.app.euno.ai
+  persona:
+    description: The Euno persona to act as.
+    default: ""
+  github_token:
+    description: A token that can comment on the pull request. The workflow needs the pull-requests write permission.
+    default: ${{ github.token }}
+  fail_on_impact_to_eql:
+    description: Affected resources matching this EQL fail the step.
+    default: ""
+  warn_on_impact_to_eql:
+    description: Affected resources matching this EQL are listed as important and shown as warnings.
+    default: ""
+  comment_on_impact_to_eql:
+    description: Affected resources matching this EQL are listed for review.
+    default: ""
+  fail_on_unresolved_outputs:
+    description: yes fails the step when a changed table or column cannot be matched to Euno.
+    default: "no"
+runs:
+  using: docker
+  image: docker://eunoai/ci-cd-impact-analysis:1.0.0
+  args: ["euno-impact", "github", "--manifest", "${{ inputs.manifest }}", "--catalog", "${{ inputs.catalog }}"]
+  env:
+    EUNO_API_KEY: ${{ inputs.euno_api_key }}
+    EUNO_ACCOUNT_ID: ${{ inputs.euno_account_id }}
+    EUNO_API_URL: ${{ inputs.euno_api_url }}
+    EUNO_PERSONA: ${{ inputs.persona }}
+    GITHUB_TOKEN: ${{ inputs.github_token }}
+    FAIL_ON_IMPACT_TO_EQL: ${{ inputs.fail_on_impact_to_eql }}
+    WARN_ON_IMPACT_TO_EQL: ${{ inputs.warn_on_impact_to_eql }}
+    COMMENT_ON_IMPACT_TO_EQL: ${{ inputs.comment_on_impact_to_eql }}
+    FAIL_ON_UNRESOLVED_OUTPUTS: ${{ inputs.fail_on_unresolved_outputs }}

@@ -131,3 +131,9 @@ def test_default_database_and_schema_fill_only_what_the_analysis_left_out(change
     parsed = parse_report(report(changed=[change])).changes[0]
     match = match_change(fake(tables=[ORDERS, OTHER_ORDERS]), with_defaults(parsed, defaults))
     assert match.resource["uri"] == expected
+
+
+def test_defaults_do_not_name_an_output_the_analysis_could_not_name():
+    unnamed = parse_report(report(uncertain=[item(None)])).changes[0]
+    assert with_defaults(unnamed, TableDefaults(database="PROD_DW", schema="ANALYTICS")).label == (
+        "an output the analysis could not name")

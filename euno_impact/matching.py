@@ -24,7 +24,10 @@ class TableDefaults:
 
 
 def with_defaults(change: OutputChange, defaults: TableDefaults) -> OutputChange:
-    """Fill only what the analysis left out: a database or schema it identified is never overridden."""
+    """Fill only what the analysis left out: a database or schema it identified is never overridden, and an output it
+    could not name gets none, since the defaults alone would read like a table name."""
+    if change.table is None:
+        return change
     return replace(change, database=change.database or defaults.database, schema=change.schema or defaults.schema)
 
 

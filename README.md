@@ -78,7 +78,7 @@ jobs:
   impact-analysis:
     runs-on: ubuntu-latest
     steps:
-      - uses: euno-ai/ci-cd-impact-analysis@v1
+      - uses: euno-ai/ci-cd-impact-analysis@1.0.0
         with:
           euno_api_key: ${{ secrets.EUNO_API_KEY }}
           fail_on_impact_to_eql: "tags in ('critical')"
@@ -103,7 +103,7 @@ jobs:
           dbt deps
           dbt build --empty --target staging
           dbt docs generate --target staging
-      - uses: euno-ai/ci-cd-impact-analysis/dbt@v1
+      - uses: euno-ai/ci-cd-impact-analysis/dbt@1.0.0
         with:
           euno_api_key: ${{ secrets.EUNO_API_KEY }}
           fail_on_impact_to_eql: "tags in ('critical')"
